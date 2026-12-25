@@ -191,6 +191,11 @@ capture() {
     echo "Captured $file ($(wc -c < "$file") bytes)"
   done
 
+  # An Apple TV 4K takes pictures of up to 16 MB, and everybody who adds the package downloads them.
+  for scene in "${scenes[@]}"; do
+    sips -Z 1280 "$OUT/$device-$scene.png" > /dev/null
+  done
+
   rm -f "$home"
   xcrun simctl shutdown "$udid" || true
 }
