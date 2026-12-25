@@ -54,9 +54,14 @@ final class ManualClock: Clock, Sendable {
         }
     }
 
-    /// Moves the time on, and lets everything that waited for it run.
-    func advance(by duration: Duration) async {
-        await settle()
+    /// Moves the time on, and wakes everything whose time has come.
+    ///
+    /// - Parameter sleepers: How many tasks have to wait for this clock before it moves. A task starts to wait a moment
+    ///   after it was made, and on a busy machine that moment can be long.
+    func advance(by duration: Duration, sleepers: Int = 1) async {
+        for _ in 0..<1_000 where state.withLock({ $0.sleepers.count }) < sleepers {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
         let due = state.withLock { state -> [Sleeper] in
             state.now = state.now.advanced(by: duration)
             let now = state.now
@@ -65,14 +70,5 @@ final class ManualClock: Clock, Sendable {
             return Array(due.values)
         }
         due.forEach { $0.continuation.resume() }
-        await settle()
-    }
-
-    /// Gives the other tasks time to reach their sleep, or to go on after it.
-    private func settle() async {
-        for _ in 0..<20 {
-            await Task.yield()
-            try? await Task.sleep(for: .milliseconds(1))
-        }
     }
 }
