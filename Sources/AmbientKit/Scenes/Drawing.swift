@@ -26,10 +26,13 @@ typealias SkyStops = [(place: Double, hex: UInt32)]
 
 extension GraphicsContext {
     /// Fills the full width with a gradient from `top` to `bottom`.
-    func fillSky(_ stops: SkyStops, width: Double, top: Double = 0, bottom: Double) {
+    ///
+    /// - Parameter spill: How far the last color goes on below `bottom`. Keeps the background from shining through where
+    ///   another area starts between two pixels.
+    func fillSky(_ stops: SkyStops, width: Double, top: Double = 0, bottom: Double, spill: Double = 0) {
         let gradient = Gradient(stops: stops.map { Gradient.Stop(color: Color(hex: $0.hex), location: $0.place) })
         fill(
-            Path(CGRect(x: 0, y: top, width: width, height: bottom - top)),
+            Path(CGRect(x: 0, y: top, width: width, height: bottom - top + spill)),
             with: .linearGradient(gradient, startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: bottom))
         )
     }

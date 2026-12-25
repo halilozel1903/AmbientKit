@@ -44,7 +44,7 @@ private struct OceanView: View {
         ZStack {
             StillLayer { context, size in
                 let horizon = size.height * Self.horizon
-                context.fillSky(palette.sky, width: size.width, bottom: horizon)
+                context.fillSky(palette.sky, width: size.width, bottom: horizon, spill: 2)
                 context.fillSky(palette.sea, width: size.width, top: horizon, bottom: size.height)
             }
             MovingLayer { context, size, time in
