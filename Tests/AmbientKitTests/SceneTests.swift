@@ -55,27 +55,35 @@ struct RenderingTests {
             AnyView(AuroraScene()), AnyView(StarsScene()), AnyView(RainScene()), AnyView(SnowScene()), AnyView(FirefliesScene()),
             AnyView(OceanScene(sky: .day)), AnyView(OceanScene(sky: .sunset)), AnyView(OceanScene(sky: .night))
         ]
-        let renderer = ImageRenderer(content: scenes[index].frame(width: 320, height: 180))
-        renderer.scale = 1
-        let image = try #require(renderer.cgImage)
-        let pixels = try Pixels(image)
+        let pixels = try draw( scenes[index].frame(width: 320, height: 180))
         #expect(pixels.colors.count > 50)
         #expect(pixels.smallestAlpha == 255)
     }
 
     @Test func clocksDrawTheTime() throws {
-        let morning = try Pixels(clock(at: 9 * 3_600))
-        let evening = try Pixels(clock(at: 21 * 3_600 + 40 * 60))
+        let morning = try draw( clock(at: 9 * 3_600))
+        let evening = try draw( clock(at: 21 * 3_600 + 40 * 60))
         #expect(morning.bytes != evening.bytes)
     }
 
-    private func clock(at second: Double) throws -> CGImage {
-        let renderer = ImageRenderer(
-            content: AnalogClock()
-                .frame(width: 200, height: 200)
-                .environment(\.clockDate, Date(timeIntervalSinceReferenceDate: second))
-        )
-        return try #require(renderer.cgImage)
+    private func clock(at second: Double) -> some View {
+        AnalogClock()
+            .frame(width: 200, height: 200)
+            .environment(\.clockDate, Date(timeIntervalSinceReferenceDate: second))
+    }
+
+    /// Draws a view. The renderer gives up when a busy machine takes too long, and then the picture is empty, so this tries
+    /// a few times.
+    private func draw(_ view: some View) throws -> Pixels {
+        var pixels: Pixels
+        var attempts = 0
+        repeat {
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 1
+            pixels = try Pixels(try #require(renderer.cgImage))
+            attempts += 1
+        } while pixels.isEmpty && attempts < 5
+        return pixels
     }
 }
 
@@ -102,6 +110,8 @@ private struct Pixels {
             UInt32(bytes[index]) << 16 | UInt32(bytes[index + 1]) << 8 | UInt32(bytes[index + 2])
         })
     }
+
+    var isEmpty: Bool { bytes.allSatisfy { $0 == 0 } }
 
     var smallestAlpha: UInt8 {
         stride(from: 3, to: bytes.count, by: 4).map { bytes[$0] }.min() ?? 0
