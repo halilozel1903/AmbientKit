@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (${{ matrix.platform }})
+    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [tvOS, iOS]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select the newest stable Xcode 27
+        run: |
+          xcode=$(for app in /Applications/Xcode_27*.app; do realpath "$app"; done | grep -viE 'beta|candidate' | sort -uV | tail -n 1)
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Build & test on ${{ matrix.platform }} Simulator
+        run: bash scripts/test.sh ${{ matrix.platform }}
+
+  example:
+    name: Example app
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select the newest stable Xcode 27
+        run: |
+          xcode=$(for app in /Applications/Xcode_27*.app; do realpath "$app"; done | grep -viE 'beta|candidate' | sort -uV | tail -n 1)
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Install XcodeGen
+        run: which xcodegen || brew install xcodegen
+      - name: Install tvOS platform if missing
+        run: |
+          if ! xcrun simctl list runtimes available | grep -q tvOS; then
+            xcodebuild -downloadPlatform tvOS
+          fi
+      - name: Generate project
+        working-directory: Example
+        run: xcodegen generate
+      - name: Build for tvOS Simulator
+        run: |
+          xcodebuild build \
+            -project Example/AmbientKitDemo.xcodeproj \
+            -scheme Hearth \
+            -destination 'generic/platform=tvOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO
+
+  xcode-26:
+    name: Builds with Xcode 26
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build for iOS
+        run: xcodebuild build -scheme AmbientKit -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+      - name: Build for tvOS
+        run: |
+          if ! xcrun simctl list runtimes available | grep -q tvOS; then
+            xcodebuild -downloadPlatform tvOS
+          fi
+          xcodebuild build -scheme AmbientKit -destination 'generic/platform=tvOS Simulator' CODE_SIGNING_ALLOWED=NO
+
+  screenshots:
+    name: README screenshots
+    if: github.event_name != 'pull_request'
+    needs: [test, example]
+    runs-on: xcode-27
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select the newest stable Xcode 27
+        run: |
+          xcode=$(for app in /Applications/Xcode_27*.app; do realpath "$app"; done | grep -viE 'beta|candidate' | sort -uV | tail -n 1)
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Install XcodeGen
+        run: which xcodegen || brew install xcodegen
+      - name: Generate project
+        working-directory: Example
+        run: xcodegen generate
+      # The photos come from picsum.photos while the script runs.
+      - name: Capture Apple TV screenshots
+        run: >-
+          bash scripts/screenshots.sh AmbientKitDemo
+          --tv Hearth io.github.halilozel1903.Hearth home aurora rain snow stars slideshow wall
+      - name: Commit screenshots
+        run: bash scripts/commit-screenshots.sh
