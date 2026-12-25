@@ -55,14 +55,14 @@ struct RenderingTests {
             AnyView(AuroraScene()), AnyView(StarsScene()), AnyView(RainScene()), AnyView(SnowScene()), AnyView(FirefliesScene()),
             AnyView(OceanScene(sky: .day)), AnyView(OceanScene(sky: .sunset)), AnyView(OceanScene(sky: .night))
         ]
-        let pixels = try draw( scenes[index].frame(width: 320, height: 180))
+        let pixels = try draw(scenes[index].frame(width: 320, height: 180))
         #expect(pixels.colors.count > 50)
         #expect(pixels.smallestAlpha == 255)
     }
 
     @Test func clocksDrawTheTime() throws {
-        let morning = try draw( clock(at: 9 * 3_600))
-        let evening = try draw( clock(at: 21 * 3_600 + 40 * 60))
+        let morning = try draw(clock(at: 9 * 3_600))
+        let evening = try draw(clock(at: 21 * 3_600 + 40 * 60))
         #expect(morning.bytes != evening.bytes)
     }
 
